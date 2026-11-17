@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: Use before building something new when the request leaves open what it is for, what it does, or how it looks, and the project does not settle it, such as "make a button" on a page with no buttons. Not for bug reports, issues that state the expected behavior, or requests the project already settles.
+description: Use before building something new when the request leaves open what it is for, what it does, or how it looks, and the project does not settle it. Not for bug reports, issues that state the expected behavior, or requests the project already settles.
 argument-hint: "[idea or request]"
 ---
 
