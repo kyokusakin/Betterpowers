@@ -5,13 +5,14 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const STATE_FILE = path.join(
-  process.env.CLAUDE_PLUGIN_DATA || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'),
+  (process.argv[2] === 'unattended' && process.argv[5]) || process.env.CLAUDE_PLUGIN_DATA || process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'),
   'betterpowers.json',
 );
 const LEVELS = { talk: ['lite', 'full', 'ultra', 'wenyan'], code: ['lite', 'full', 'ultra'] };
 const DEFAULTS = { on: true, talk: 'lite', code: 'full' };
 const USAGE = 'Usage: /betterpowers [on | off | talk lite|full|ultra|wenyan | code lite|full|ultra]';
 const COMMAND = /^\/betterpowers(?::betterpowers)?(?:\s+(.*))?$/i;
+const UNATTENDED_REMINDER = 'Betterpowers unattended mode is active. No user is available to answer. Do not use AskUserQuestion, ask in chat, or wait for a reply. Continue with conservative, verifiable choices within the existing approval. If information or approval is required, leave that step pending, finish independent work, and include the blocker in the final report. This reminder grants no additional approval.';
 
 const readRule = (file) => fs.readFileSync(path.join(ROOT, 'rules', file), 'utf8').trim();
 
@@ -33,14 +34,32 @@ function saveState(state) {
   fs.writeFileSync(STATE_FILE, JSON.stringify(state));
 }
 
+function unattendedFile(sessionId) {
+  return typeof sessionId === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(sessionId)
+    ? path.join(path.dirname(STATE_FILE), 'unattended', `${sessionId}.active`)
+    : undefined;
+}
+
+const unattendedActive = (sessionId) => {
+  const file = unattendedFile(sessionId);
+  return file !== undefined && fs.existsSync(file);
+};
+
+function setUnattended(sessionId, mode) {
+  const file = unattendedFile(sessionId);
+  if (!file) return;
+  if (mode === 'on') {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'active\n');
+  } else {
+    fs.rmSync(file, { force: true });
+  }
+}
+
 const levelRules = (state) => [readRule(`talk/${state.talk}.md`), readRule(`code/${state.code}.md`)];
 
-const fullRules = (state) =>
-  [
-    readRule('core.md'),
-    ...levelRules(state),
-    `Worked examples: ${path.join(ROOT, 'references', 'examples.md')}`,
-  ].join('\n\n');
+const entryRules = (state) =>
+  [readRule('core.md'), `Rule files are under ${path.join(ROOT, 'rules')}.`, ...levelRules(state)].join('\n\n');
 
 const describe = (state) =>
   state.on ? `Betterpowers on: talk ${state.talk}, code ${state.code}.` : 'Betterpowers off.';
@@ -57,7 +76,7 @@ function applyArgs(state, args) {
   return { error: USAGE };
 }
 
-function contextForPrompt(prompt) {
+function contextForPrompt(prompt, sessionId) {
   const match = COMMAND.exec(prompt.trim());
   if (!match) return '';
   const args = (match[1] ?? '').trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -67,36 +86,69 @@ function contextForPrompt(prompt) {
   if (args.length) saveState(after);
 
   if (!after.on) {
+    setUnattended(sessionId, 'off');
     return before.on ? `${describe(after)} Stop applying the Betterpowers rules for the rest of this session.` : describe(after);
   }
-  if (!before.on) return `${describe(after)}\n\n${fullRules(after)}`;
+  if (!before.on) return `${describe(after)}\n\n${entryRules(after)}`;
   if (before.talk === after.talk && before.code === after.code) return describe(after);
   return [`${describe(after)} These levels replace the earlier Betterpowers levels.`, ...levelRules(after)].join('\n\n');
 }
 
-function emit(event, context) {
-  const output = context
-    ? JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: context } })
-    : '';
-  process.stdout.write(output, () => process.exit(0));
+const contextOutput = (event, context) => context
+  ? { hookSpecificOutput: { hookEventName: event, additionalContext: context } }
+  : undefined;
+
+function handleEvent(event, input) {
+  const sessionId = input.session_id;
+  if (event === 'UserPromptSubmit') {
+    return contextOutput(event, contextForPrompt(typeof input.prompt === 'string' ? input.prompt : '', sessionId));
+  }
+  if (event === 'SessionStart' && input.source === 'clear') setUnattended(sessionId, 'off');
+  const state = loadState();
+  const active = state.on && unattendedActive(sessionId);
+  if (event === 'SessionStart' || event === 'SubagentStart') {
+    if (!state.on) return undefined;
+    return contextOutput(event, [entryRules(state), ...(active ? [UNATTENDED_REMINDER] : [])].join('\n\n'));
+  }
+  if (event === 'PreToolUse' && active && input.tool_name === 'AskUserQuestion') {
+    return { hookSpecificOutput: { hookEventName: event, permissionDecision: 'deny', permissionDecisionReason: UNATTENDED_REMINDER } };
+  }
+  if (event === 'Stop' && active) {
+    const pendingWork = [input.background_tasks, input.session_crons].some((items) => Array.isArray(items) && items.length > 0);
+    if (!pendingWork) setUnattended(sessionId, 'off');
+  }
+}
+
+function emit(output) {
+  process.stdout.write(output ? JSON.stringify(output) : '', () => process.exit(0));
 }
 
 const event = process.argv[2];
 
-if (event === 'SessionStart' || event === 'SubagentStart') {
-  const state = loadState();
-  emit(event, state.on ? fullRules(state) : '');
-} else if (event === 'UserPromptSubmit') {
+if (event === 'unattended') {
+  const [, , , mode, sessionId] = process.argv;
+  if (!['on', 'off'].includes(mode) || !unattendedFile(sessionId)) {
+    process.stderr.write('Usage: betterpowers.js unattended on|off SESSION_ID [DATA_DIR]\n');
+    process.exitCode = 1;
+  } else if (mode === 'on' && !loadState().on) {
+    process.stderr.write('Betterpowers is off. Run /betterpowers on before starting unattended mode.\n');
+    process.exitCode = 1;
+  } else {
+    setUnattended(sessionId, mode);
+    process.stdout.write(`Betterpowers unattended ${mode} for this session.\n`);
+  }
+} else if (['SessionStart', 'SubagentStart', 'UserPromptSubmit', 'PreToolUse', 'Stop'].includes(event)) {
   let input = '';
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
-    let prompt = '';
+    let payload = {};
     try {
-      prompt = String(JSON.parse(input.replace(/^﻿/, '')).prompt ?? '');
+      const parsed = JSON.parse(input.replace(/^﻿/, ''));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed;
     } catch {}
-    emit(event, contextForPrompt(prompt));
+    emit(handleEvent(event, payload));
   };
   process.stdin.setEncoding('utf8');
   process.stdin.on('data', (chunk) => { input += chunk; });

@@ -1,0 +1,7 @@
+## Done
+A change is done when the outcome holds for every caller and the change carries what this repository ships with such a change:
+- The cause is fixed where it lives: trace from the symptom to where actual and expected behavior first diverge, and fix it there through the code's intended contract (call the parent, use the shared path), even when a patch at the symptom would be shorter. Check every caller of what you change.
+- Tests that would fail if the problem came back: one per behavior the change touches, each the smallest that shows it, added to the closest existing test case and built from its models and helpers. No new models or fixtures when existing ones fit.
+- What the repository's conventions require with this kind of change: migrations, and docs or release notes when the change adds or changes documented behavior (a new option, a changed default or output). A fix that restores documented behavior, and any internal or private change, gets none.
+- Code that builds and tests that run in this environment. When a dependency or service is unavailable, use an installed alternative only if it meets the same required contract and can be checked; say what you substituted and how to switch back. When no equivalent is available, keep unaffected packages working and name the blocked behavior. Isolating an uncompiled integration does not complete it; do not remove required behavior or weaken checks to make a build pass.
+Leaving any of these out is unfinished work, not minimal code. If one cannot be done, say which and why.

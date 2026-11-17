@@ -3,11 +3,13 @@
 Engineering rules for Claude Code that define outcomes instead of procedures.
 
 - Rigor scales with risk; no mandatory workflow or skill.
+- Keep the user's requirements tied to observed results: update them when the user redirects the work, then check the delivered result against each material requirement.
 - Nothing is called fixed, working, or passing without being checked; gaps that could change the conclusion are named.
 - Done means the reported failure is reproduced and fixed at its root for every caller, with regression tests, migrations, and docs or release notes when documented behavior changes.
 - Questions come only after reading the project, and only about what would change what gets built: one at a time, with every filled-in default stated.
 - Feedback is checked against the code before it is acted on, with no performative agreement.
 - Changes stay inside the request: behavior it does not change, including overridable library hooks, is preserved; adjacent improvements are reported, not made.
+- Project contracts take priority over style preferences; dependency APIs and changed fallback paths are checked against their actual callers.
 - Minimal mechanism: reuse, standard library, and platform features before new code; never by leaving the change incomplete.
 - Lookups, edits, and checks are batched into as few tool calls as possible, since every call re-reads the conversation.
 - Data is validated once at the entry boundary and trusted inside.
@@ -42,6 +44,8 @@ Defaults: `talk lite`, `code full`. Settings persist across sessions in `betterp
 
 Levels change only how terse the replies are and how hard new mechanism is minimized. Done, evidence, verification, data trust, and safety rules apply at every level.
 
+Sessions and subagents receive a short rule index and the active `talk` and `code` rules. Claude reads the detailed topic files as needed. Turning Betterpowers back on sends the same index without waiting for a new session.
+
 ## Skills
 
 - `/betterpowers:brainstorming` to settle with you what to build, and why, before planning something new.
@@ -59,11 +63,13 @@ When you start unattended mode in a conversation, Claude first checks the accoun
 claude -p "/betterpowers:unattended fix the failing tests in tests/billing. Approved: commit to a new branch fix/billing."
 ```
 
+After preflight, the skill activates a session-specific question guard. An `AskUserQuestion` call is denied before it can prompt, and Claude receives a reminder to keep working within existing approvals or report the blocked step. The guard never supplies an answer or approves an action. Ordinary response text is not classified. The guard survives resume and compaction, and clears when the run stops with no background or scheduled work, on `/clear`, or on `/betterpowers off`.
+
 ## Tests
 
 ```bash
 node --test hooks/betterpowers.test.js
-node evals/run.js [tests|data-trust|bugfix|reuse|review|talk|resume|off ...]
+node evals/run.js [tests|data-trust|bugfix|execution|reuse|review|asking|feedback|unattended|talk|resume|off ...]
 ```
 
 The hook tests are fast and free. The evals run real Claude Code sessions against `evals/fixtures/verification`, with and without the plugin, and grade the results with deterministic checks plus a judge model. They cost API usage and take tens of minutes. Set `CLAUDE_BIN`, `EVAL_MODEL`, or `JUDGE_MODEL` to override the defaults (`claude`, `sonnet`, `sonnet`). Results go to `evals/results/`.
@@ -75,10 +81,10 @@ Eval sessions run in temporary copies of the fixture with file edits accepted an
 ## Layout
 
 ```text
-rules/core.md        always-on rules
+rules/core.md        core rules and topic index, injected by hooks
+rules/core/*.md      detailed rules, read by topic as needed
 rules/talk/*.md      reply terseness levels
 rules/code/*.md      code minimization levels
-references/          worked examples, read on demand
-hooks/               injects rules at session and subagent start, handles /betterpowers
+hooks/               injects rules at session and subagent start, handles /betterpowers and the unattended question guard
 skills/              brainstorming, plan, debug, review, subagents, unattended, settings
 ```

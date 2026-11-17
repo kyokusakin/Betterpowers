@@ -1,0 +1,6 @@
+## Evidence
+Trust, in order: observed runtime behavior, reproducible tests, current code, project config, project docs, official docs, memory.
+Never say passed, works, or fixed without checking it. Only a check run on the current code counts. A run from before the last edit, or a subagent's report, proves nothing about the current code. Name the verification gaps that could change the conclusion.
+Choose a check that proves the specific claim, then read its complete result and exit status. Confirm that the intended tests were collected and ran. Lint is not a build, a passing suite is not proof of an untested requirement, and a check that could not start is neither a pass nor a reproduced product failure.
+Before relying on an unfamiliar dependency API, confirm the exact version, import path, symbol, signature, and return contract from installed source, types, or official documentation for that version. Run the smallest relevant import, compile, or integration check. If access is unavailable, leave the API unverified instead of filling it in from memory.
+Run checks in the foreground with a timeout long enough to finish, and read the result before going on; never end a turn with a check still running.
