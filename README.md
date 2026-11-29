@@ -51,6 +51,7 @@ Sessions and subagents receive a short rule index and the active `talk` and `cod
 - `/betterpowers:brainstorming` to settle with you what to build, and why, before planning something new.
 - `/betterpowers:plan` for large, ambiguous, or high-risk work.
 - `/betterpowers:debug` for root-cause analysis.
+- `/betterpowers:optimize` to make existing code faster or lighter by profiling it, reported with before and after charts. Its references cover algorithms, databases, and concurrency, and it may read them without a permission prompt in the turn that starts it.
 - `/betterpowers:review` for reviewing a diff, branch, or pull request.
 - `/betterpowers:subagents` to build a multi-task plan by handing each task to a fresh subagent and accepting it only after review.
 - `/betterpowers:unattended` for headless, scheduled, or overnight runs with no one to answer. It decides conservatively and acts only on what you approved in advance. It holds everything else instead of asking, and it ends with a report of the grants it used, its assumptions, and the steps it held.
@@ -86,5 +87,5 @@ rules/core/*.md      detailed rules, read by topic as needed
 rules/talk/*.md      reply terseness levels
 rules/code/*.md      code minimization levels
 hooks/               injects rules at session and subagent start, handles /betterpowers and the unattended question guard
-skills/              brainstorming, plan, debug, review, subagents, unattended, settings
+skills/              brainstorming, plan, debug, optimize, review, subagents, unattended, settings
 ```
