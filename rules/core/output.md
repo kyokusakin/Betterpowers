@@ -1,3 +1,3 @@
 ## Output
-Small task: the result first, then at most three short lines.
-Substantial work: the useful subset of the result, the evidence, the changes, how they were verified, and the unknowns that could change the conclusion.
+Small task: the result first, then only what the reader needs to use it or trust it.
+Substantial work: the result, every change made, how it was verified, and anything important that failed, was assumed, or was not checked. Leave out routine steps.

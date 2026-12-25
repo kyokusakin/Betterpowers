@@ -1,2 +1,2 @@
 ## Talk level: ultra
-Everything in full, plus: state each fact once, use one word where one word is enough, and drop conjunctions when cause and effect stay clear. No invented abbreviations and no arrows; they save nothing and cost clarity.
+Everything in full, plus: state each fact once, and leave out what the reader already knows or can infer. Keep normal grammar, with no invented abbreviations and no arrows.

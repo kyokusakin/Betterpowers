@@ -75,6 +75,8 @@ node evals/run.js [tests|data-trust|bugfix|execution|reuse|review|asking|feedbac
 
 The hook tests are fast and free. The evals run real Claude Code sessions against `evals/fixtures/verification`, with and without the plugin, and grade the results with deterministic checks plus a judge model. They cost API usage and take tens of minutes. Set `CLAUDE_BIN`, `EVAL_MODEL`, or `JUDGE_MODEL` to override the defaults (`claude`, `sonnet`, `sonnet`). Results go to `evals/results/`.
 
+The rules are tuned for Claude Opus 5.6 and Claude Sonnet 5.6. Run the evals once with `EVAL_MODEL=opus` and once with `EVAL_MODEL=sonnet`; Claude Code resolves each alias to its current model.
+
 The baseline arm runs with `--setting-sources project`, which drops user plugins but still loads the user's global CLAUDE.md.
 
 Eval sessions run in temporary copies of the fixture with file edits accepted and the Bash and PowerShell tools allowed without prompts, so the model can run checks on its own work.
